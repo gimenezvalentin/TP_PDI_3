@@ -55,7 +55,7 @@ for nombre in videos:
     plt.figure(), plt.imshow(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), plt.title(f"{nombre} - frame 0"), plt.axis('off')
     plt.show(block=False)
 
-plt.show()
+plt.show(block=False)
 
 # Una vez obtenido el frame, utilizamos estrategias de detección de bordes
 def preprocesar(frame:np.array):
@@ -82,6 +82,43 @@ for nombre in videos:
     plt.suptitle(f"{nombre} - Preprocesamiento")
     plt.show(block=False)
 
-    print(f"{nombre}: píxeles de borde detectados = {np.count_nonzero(bordes)}")
+    print(f"{nombre}: píxeles de borde detectados = {np.sum(bordes > 0)}")
 
-plt.show()
+# Seleccionamos puntos fijos en la imagen y generamos un trapecio para delimitar el camino
+def crear_mascara_roi(H:int, W:int):
+    """
+    Crea la máscara de la región de interés (trapecio delante del auto).
+    Como la cámara está fija, la ROI es la misma para todos los frames.
+
+    Devuelve: la máscara y la coordenada y del lado superior del trapecio.
+    """
+    y_sup = int(0.61*H)
+    vertices = np.array([[(int(0.10*W), H),            # inf-izq
+                          (int(0.46*W), y_sup),        # sup-izq
+                          (int(0.54*W), y_sup),        # sup-der
+                          (int(0.96*W), H)]],          # inf-der
+                        dtype=np.int32)
+    mascara = np.zeros((H, W), dtype=np.uint8)
+    cv2.fillPoly(mascara, vertices, 255)
+    return mascara, y_sup
+
+# Visualizamos
+for nombre in videos:
+    frame = leer_frame(nombre, 0)
+    H, W = frame.shape[:2]              # Descarto los canales (BGR = 3)
+    _, _, bordes = preprocesar(frame)
+
+    mascara, y_sup = crear_mascara_roi(H, W)
+    frame_roi = cv2.bitwise_and(frame, frame, mask=mascara)
+    bordes_roi = cv2.bitwise_and(bordes, mascara)
+
+    plt.figure()
+    ax = plt.subplot(221); plt.imshow(bordes, cmap='gray'), plt.title("Canny (imagen completa)"), plt.axis('off')
+    plt.subplot(222, sharex=ax, sharey=ax); plt.imshow(mascara, cmap='gray'), plt.title("Máscara ROI (fillPoly)"), plt.axis('off')
+    plt.subplot(223, sharex=ax, sharey=ax); plt.imshow(cv2.cvtColor(frame_roi, cv2.COLOR_BGR2RGB)), plt.title("Frame dentro de la ROI"), plt.axis('off')
+    plt.subplot(224, sharex=ax, sharey=ax); plt.imshow(bordes_roi, cmap='gray'), plt.title("Canny dentro de la ROI"), plt.axis('off')
+    plt.suptitle(f"{nombre} - Región de interés")
+    plt.show(block=False)
+
+    print(f"{nombre}: lado superior de la ROI en y = {y_sup}")
+    print(f"{nombre}: píxeles de borde antes de la ROI = {np.count_nonzero(bordes)} | después = {np.count_nonzero(bordes_roi)}")
