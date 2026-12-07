@@ -16,8 +16,15 @@ os.makedirs(output_dir, exist_ok=True)
 
 videos = ["ruta_1.mp4", "ruta_2.mp4"]
 
+# --- Parámetros ------------------------------------------------------------------
+
+# Canny
+CANNY_U1 = 0.2*255
+CANNY_U2 = 0.6*255
 
 # --- Funciones -------------------------------------------------------------------
+
+# Como primer medida, obtenemos un frame para analizar como imagen individual
 def leer_frame(nombre:str, n_frame:int=0):
     """
     Abre el video, informa sus propiedades y devuelve el frame n_frame (en BGR).
@@ -47,5 +54,34 @@ for nombre in videos:
     frame = leer_frame(nombre, 0)
     plt.figure(), plt.imshow(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), plt.title(f"{nombre} - frame 0"), plt.axis('off')
     plt.show(block=False)
+
+plt.show()
+
+# Una vez obtenido el frame, utilizamos estrategias de detección de bordes
+def preprocesar(frame:np.array):
+    """
+    Pasos: escala de grises --> suavizado Gaussiano --> bordes con Canny.
+
+    Devuelve: imagen en gris, imagen suavizada y bordes (binaria).
+    """
+    gris = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    blur = cv2.GaussianBlur(gris, (5,5), 0)
+    bordes = cv2.Canny(blur, CANNY_U1, CANNY_U2)
+    return gris, blur, bordes
+
+# Visualizamos
+for nombre in videos:
+    frame = leer_frame(nombre, 0)
+    gris, blur, bordes = preprocesar(frame)
+
+    plt.figure()
+    ax = plt.subplot(221); plt.imshow(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), plt.title("Frame original"), plt.axis('off')
+    plt.subplot(222, sharex=ax, sharey=ax); plt.imshow(gris, cmap='gray'), plt.title("Escala de grises"), plt.axis('off')
+    plt.subplot(223, sharex=ax, sharey=ax); plt.imshow(blur, cmap='gray'), plt.title("Gaussian Blur (5x5)"), plt.axis('off')
+    plt.subplot(224, sharex=ax, sharey=ax); plt.imshow(bordes, cmap='gray'), plt.title(f"Canny - U1={CANNY_U1:.0f} | U2={CANNY_U2:.0f}"), plt.axis('off')
+    plt.suptitle(f"{nombre} - Preprocesamiento")
+    plt.show(block=False)
+
+    print(f"{nombre}: píxeles de borde detectados = {np.count_nonzero(bordes)}")
 
 plt.show()
