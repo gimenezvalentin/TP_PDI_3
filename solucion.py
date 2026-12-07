@@ -22,6 +22,13 @@ videos = ["ruta_1.mp4", "ruta_2.mp4"]
 CANNY_U1 = 0.2*255
 CANNY_U2 = 0.6*255
 
+# Hough probabilístico
+HOUGH_RHO = 1
+HOUGH_THETA = np.pi/180
+HOUGH_UMBRAL = 20           # votos mínimos
+HOUGH_MIN_LONG = 20         # longitud mínima de un segmento
+HOUGH_MAX_GAP = 100         # distancia máxima para unir puntos de una misma línea (une las líneas punteadas)
+
 # --- Funciones -------------------------------------------------------------------
 
 # Como primer medida, obtenemos un frame para analizar como imagen individual
@@ -122,3 +129,45 @@ for nombre in videos:
 
     print(f"{nombre}: lado superior de la ROI en y = {y_sup}")
     print(f"{nombre}: píxeles de borde antes de la ROI = {np.count_nonzero(bordes)} | después = {np.count_nonzero(bordes_roi)}")
+
+# Deteccion con Hough
+def detectar_segmentos(frame:np.array, mascara:np.array):
+    """
+    Pasos: preprocesamiento (gris + blur + Canny) --> se queda con los bordes
+    dentro de la ROI --> segmentos con Hough probabilístico.
+
+    Devuelve: los segmentos (N,4) o None, y un diccionario 'etapas' con las imágenes intermedias.
+    """
+    gris, blur, bordes = preprocesar(frame)
+    bordes_roi = cv2.bitwise_and(bordes, mascara)
+    lineas = cv2.HoughLinesP(bordes_roi, HOUGH_RHO, HOUGH_THETA, HOUGH_UMBRAL, np.array([]),
+                             minLineLength=HOUGH_MIN_LONG, maxLineGap=HOUGH_MAX_GAP)
+    if lineas:
+        lineas = lineas.reshape(-1, 4)      # según la versión de OpenCV la salida es (N,1,4) o (N,4) --> la llevo a (N,4)
+    etapas = {
+        "gris": gris,
+        "blur": blur,
+        "bordes": bordes,
+        "bordes_roi": bordes_roi
+    }
+    return lineas, etapas
+
+# --- Prueba ----------------------------------------------------------------------
+for nombre in videos:
+    frame = leer_frame(nombre, 0)
+    H, W = frame.shape[:2]
+    mascara, y_sup = crear_mascara_roi(H, W)
+    lineas, etapas = detectar_segmentos(frame, mascara)
+
+    img_hough = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    n_seg = 0 if lineas is None else len(lineas)
+    for i in range(n_seg):
+        x1, y1, x2, y2 = lineas[i]
+        cv2.line(img_hough, (x1, y1), (x2, y2), (0,255,0), 3)
+        print(f"{nombre} | Segmento {i+1:02d}/{n_seg}:  ({x1:4d},{y1:4d}) - ({x2:4d},{y2:4d})")
+
+    plt.figure()
+    ax = plt.subplot(121); plt.imshow(etapas["bordes_roi"], cmap='gray'), plt.title("Canny dentro de la ROI"), plt.axis('off')
+    plt.subplot(122, sharex=ax, sharey=ax); plt.imshow(img_hough), plt.title(f"HoughLinesP ({n_seg} segmentos)"), plt.axis('off')
+    plt.suptitle(f"{nombre} - Detección de segmentos")
+    plt.show(block=False)
