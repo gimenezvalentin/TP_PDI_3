@@ -13,7 +13,7 @@ if "__file__" in globals():
 else:
     base_dir = os.getcwd()
 
-input_dir = base_dir
+input_dir = os.path.join(base_dir, "input")
 output_dir = os.path.join(base_dir, "output")
 os.makedirs(output_dir, exist_ok=True)
 
