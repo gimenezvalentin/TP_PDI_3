@@ -205,7 +205,7 @@ def separar_izq_der(lineas:np.array, W:int):
             der.append((m, b))
     return izq, der
 
-# --- Prueba ----------------------------------------------------------------------
+# Visualizamos
 for nombre in videos:
     frame = leer_frame(nombre, 0)
     H, W = frame.shape[:2]
@@ -231,4 +231,62 @@ for nombre in videos:
     for m, b in der:
         print(f"  Derecha   --> m = {m:7.3f} | b = {b:7.1f}")
 
-plt.show()
+# Mejoramos las líneas
+def linea_promedio(segmentos:list, y_inf:int, y_sup:int):
+    """
+    Promedia la pendiente y la ordenada de los segmentos de un lado y extrapola la
+    recta entre y_inf (borde inferior de la imagen) e y_sup (borde superior de la ROI).
+
+    Devuelve: (x1, y1, x2, y2) o None si no hay segmentos.
+    """
+    if len(segmentos) == 0:
+        return None
+    m, b = np.mean(segmentos, axis=0)
+    x_inf = int((y_inf - b) / m)
+    x_sup = int((y_sup - b) / m)
+    return (x_inf, y_inf, x_sup, y_sup)
+
+
+def dibujar_carril(frame:np.array, linea_izq, linea_der):
+    """ Dibuja las dos líneas del carril en azul sobre el frame. """
+    resultado = frame.copy()
+    for linea in [linea_izq, linea_der]:
+        if linea is not None:
+            x1, y1, x2, y2 = linea
+            cv2.line(resultado, (x1, y1), (x2, y2), (255,0,0), 8)
+    return resultado
+
+# Visualizamos la diferencia entre promediar o no
+for nombre in videos:
+    frame = leer_frame(nombre, 0)
+    H, W = frame.shape[:2]
+    mascara, y_sup = crear_mascara_roi(H, W)
+    lineas, _ = detectar_segmentos(frame, mascara)
+    izq, der = separar_izq_der(lineas, W)
+
+    # Antes: todas las rectas individuales
+    img_rectas = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    for m, b in izq:
+        cv2.line(img_rectas, (int((H-b)/m), H), (int((y_sup-b)/m), y_sup), (255,0,0), 2)
+    for m, b in der:
+        cv2.line(img_rectas, (int((H-b)/m), H), (int((y_sup-b)/m), y_sup), (0,255,0), 2)
+
+    # Después: una sola recta por lado, en azul
+    linea_izq = linea_promedio(izq, H, y_sup)
+    linea_der = linea_promedio(der, H, y_sup)
+
+    resultado = dibujar_carril(frame, linea_izq, linea_der)
+
+    plt.figure()
+    ax = plt.subplot(121); plt.imshow(img_rectas), plt.title("Rectas individuales"), plt.axis('off')
+    plt.subplot(122, sharex=ax, sharey=ax); plt.imshow(cv2.cvtColor(resultado, cv2.COLOR_BGR2RGB)), plt.title("Carril detectado (promedio)"), plt.axis('off')
+    plt.suptitle(f"{nombre} - Línea promedio por lado")
+    plt.show(block=False)
+
+    print(f"\n{nombre}:")
+    if linea_izq is not None:
+        m, b = np.mean(izq, axis=0)
+        print(f"  Línea izquierda: m = {m:.3f}, b = {b:.1f} --> ({linea_izq[0]},{linea_izq[1]}) - ({linea_izq[2]},{linea_izq[3]})")
+    if linea_der is not None:
+        m, b = np.mean(der, axis=0)
+        print(f"  Línea derecha:   m = {m:.3f}, b = {b:.1f} --> ({linea_der[0]},{linea_der[1]}) - ({linea_der[2]},{linea_der[3]})")
