@@ -65,7 +65,6 @@ for nombre in videos:
     plt.figure(), plt.imshow(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), plt.title(f"{nombre} - frame 0"), plt.axis('off')
     plt.show(block=False)
 
-plt.show(block=False)
 
 # Una vez obtenido el frame, utilizamos estrategias de detección de bordes
 def preprocesar(frame:np.array):
@@ -145,7 +144,7 @@ def detectar_segmentos(frame:np.array, mascara:np.array):
     bordes_roi = cv2.bitwise_and(bordes, mascara)
     lineas = cv2.HoughLinesP(bordes_roi, HOUGH_RHO, HOUGH_THETA, HOUGH_UMBRAL, np.array([]),
                              minLineLength=HOUGH_MIN_LONG, maxLineGap=HOUGH_MAX_GAP)
-    if lineas is not None:                  # VER SI LO SACAMOS A ESTO
+    if lineas is not None:                  
         lineas = lineas.reshape(-1, 4)      # según la versión de OpenCV la salida es (N,1,4) o (N,4) --> la llevo a (N,4)
                                             
         
