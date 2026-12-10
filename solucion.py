@@ -103,7 +103,8 @@ def separar_izq_der(lineas:np.array, W:int):
     izq, der = [], []
     if lineas is None:
         return izq, der
-    for x1, y1, x2, y2 in lineas:
+    for i in range(len(lineas)):
+        x1, y1, x2, y2 = lineas[i]
         if x1 == x2:
             continue
         m = (y2-y1) / (x2-x1)
@@ -145,9 +146,6 @@ def dibujar_carril(frame:np.array, linea_izq, linea_der):
 # --- Punto A: etapas del procesamiento sobre un frame de ejemplo -----------------
 
 def mostrar_etapas(nombre:str, frame:np.array, mascara:np.array, y_sup:int):
-    """
-    Muestra cada etapa del procesamiento sobre un frame de ejemplo e imprime las rectas obtenidas.
-    """
     H, W = frame.shape[:2]
     lineas, etapas = detectar_segmentos(frame, mascara)
     izq, der = separar_izq_der(lineas, W)
@@ -157,8 +155,9 @@ def mostrar_etapas(nombre:str, frame:np.array, mascara:np.array, y_sup:int):
     # Segmentos de Hough en verde (antes de clasificar)
     img_hough = cv2.cvtColor(frame.copy(), cv2.COLOR_BGR2RGB)
     n_seg = 0 if lineas is None else len(lineas)
-    for x1, y1, x2, y2 in lineas:
-        cv2.line(img_hough, (x1, y1), (x2, y2), (0,255,0), 3)
+    if lineas is not None:
+        for x1, y1, x2, y2 in lineas:
+            cv2.line(img_hough, (x1, y1), (x2, y2), (0,255,0), 3)
 
     # ROI dibujada sobre la imagen
     img_roi = cv2.cvtColor(cv2.bitwise_and(frame, frame, mask=mascara), cv2.COLOR_BGR2RGB)
